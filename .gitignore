@@ -65,6 +65,7 @@ paper_numbers.txt
 validation/*
 !validation/*.py
 !validation/*.R
+!validation/*.yml
 !validation/README.md
 
 # Patch files received for git am

@@ -1,0 +1,15 @@
+# Tools for validation/gene_classes.py (not needed by the pipeline).
+# conda env create -f validation/gene_classes_env.yml
+# SortMeRNA is not listed: the script reuses the pipeline's own binary and
+# index (--sortmerna_bin, --sortmerna_idx).
+name: metores-gene-classes
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - pandas
+  - blast=2.17.0
+  - aragorn=1.2.41
+  - infernal=1.1.5
+  - barrnap=1.10.5    # for its bacterial Rfam ncRNA models (db/bac/bac.ncRNA.cm)
