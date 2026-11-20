@@ -15,7 +15,7 @@ Each gene gets the first class that applies:
                             SortMeRNA's sensitive database (SILVA SSU/LSU, Rfam 5S/5.8S)
   3 tRNA / tmRNA            ARAGORN (-t -m)
   4 Other known ncRNA       Infernal cmscan (--rfam -g, E <= 0.001) with the
-                            bacterial Rfam ncRNA models shipped with barrnap 1.10
+                            bacterial Rfam ncRNA models shipped with barrnap 1.10.6
   5 Artefact signs          a poly(A) or poly(T) run of >= 15 nt, or an inverted
                             repeat of >= 20 nt, within the gene
   6 Unannotated, protein-coding pattern
@@ -65,7 +65,7 @@ ap.add_argument("--rrna_ids", default=None,
 ap.add_argument("--sensitive_db", required=True, help="SortMeRNA sensitive database (fasta), searched with BLAST")
 ap.add_argument("--blast_db", default=None, help="existing BLAST database built from --sensitive_db (prefix)")
 ap.add_argument("--rfam_cm", default=None,
-                help="Infernal models [default: $CONDA_PREFIX/db/bac/bac.ncRNA.cm from barrnap 1.10]")
+                help="Infernal models [default: bac.ncRNA.cm of barrnap 1.10.6 in $CONDA_PREFIX]")
 ap.add_argument("--degs", default=None, help="differential_genes.csv of a run with deseq2.gene_set: all")
 ap.add_argument("--threads", type=int, default=4)
 ap.add_argument("--out", required=True)
@@ -197,9 +197,15 @@ for line in open(aout):
 
 # ── 4. Infernal / Rfam ──────────────────────────────────────────────────
 need("cmscan")
-cm = a.rfam_cm or os.path.join(os.environ.get("CONDA_PREFIX", ""), "db", "bac", "bac.ncRNA.cm")
+cm = a.rfam_cm
+if not cm:
+    prefix = os.environ.get("CONDA_PREFIX", "")
+    found = glob.glob(os.path.join(prefix, "db", "bac", "bac.ncRNA.cm")) or \
+        glob.glob(os.path.join(prefix, "**", "bac.ncRNA.cm"), recursive=True)
+    cm = found[0] if found else os.path.join(prefix, "db", "bac", "bac.ncRNA.cm")
 if not os.path.exists(cm):
-    sys.exit(f"ERROR: Rfam models not found at {cm}; install barrnap 1.10 or give --rfam_cm")
+    sys.exit(f"ERROR: Rfam models not found at {cm}; install barrnap 1.10.6 "
+             f"(validation/gene_classes_env.yml) or give --rfam_cm")
 tbl = os.path.join(a.out, "cmscan_ncRNA.tbl")
 run(["cmscan", "--rfam", "-g", "--cpu", str(a.threads), "-E", "0.001", "--tblout", tbl,
      "--noali", "-o", os.devnull, cm, seqs])
