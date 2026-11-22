@@ -139,7 +139,13 @@ if gs:
         f"{gs['n_with_protein_evidence']:,} ({gs['pct_genes_with_protein_evidence']}% of genes, "
         f"{gs['pct_counts_with_protein_evidence']}% of counts; per sample "
         f"{gs['pct_counts_min']}-{gs['pct_counts_max']}%)")
-    mode = ("coding: genes with an eggNOG-mapper hit" if gs.get("gene_set") == "coding"
+    sc = gs.get("ncrna_screen")
+    if sc:
+        fams = "; ".join(f"{k} {v:,}" for k, v in list(sc.get("genes_by_family", {}).items())[:4])
+        add(f"  Left out by the ncRNA screen: {sc['n_excluded']:,} of {gs.get('n_eggnog_hit', 0):,} genes "
+            f"with an eggNOG-mapper hit ({sc['pct_of_eggnog_hit_counts']}% of their counts, "
+            f"{sc['pct_counts_excluded']}% of the filtered-gene counts)" + (f": {fams}" if fams else ""))
+    mode = (f"coding: {gs.get('evidence', 'eggNOG-mapper hit')}" if gs.get("gene_set") == "coding"
             else "all: every filtered gene")
     add(f"Genes passed to DESeq2       : {gs['n_genes_selected']:,} (deseq2.gene_set = {mode})")
     add(f"  Source: {gs_path}")
@@ -168,6 +174,12 @@ if gs and gs.get("gene_set") == "all":
             for line in fh:
                 if line.strip() and not line.startswith("#"):
                     annotated.add(line.split("\t", 1)[0].strip())
+        # genes with a structural ncRNA match do not count as protein-level evidence
+        hits_path = os.path.join(R, f"emapper_{GC}", "ncrna_screen", "ncrna_hits.tsv")
+        if gs.get("ncrna_screen") and os.path.exists(hits_path):
+            with open(hits_path) as fh:
+                next(fh, None)
+                annotated -= {line.split("\t", 1)[0] for line in fh if line.strip()}
 
 if deg_df is not None and "Total_DEGs" in deg_df.columns:
     total_degs = int(deg_df["Total_DEGs"].sum())

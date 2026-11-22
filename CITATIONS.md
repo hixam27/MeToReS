@@ -74,6 +74,18 @@ depends on which optional modules you enabled (see `config/config.yaml`).
 - **DIAMOND** — Buchfink B, Reuter K, Drost H-G. Sensitive protein
   alignments at tree-of-life scale using DIAMOND. Nat Methods.
   2021;18:366–368. doi:10.1038/s41592-021-01101-x
+- **Infernal 1.1** (ncRNA screen of the tested genes) — Nawrocki EP, Eddy SR.
+  Infernal 1.1: 100-fold faster RNA homology searches. Bioinformatics.
+  2013;29(22):2933–2935. doi:10.1093/bioinformatics/btt509
+- **Rfam 15** (covariance models of the ncRNA screen) — Ontiveros-Palacios N,
+  Cooke E, Nawrocki EP, Triebel S, Marz M, Rivas E, Griffiths-Jones S,
+  Petrov AI, Bateman A, Sweeney B. Rfam 15: RNA families database in 2025.
+  Nucleic Acids Res. 2025;53(D1). doi:10.1093/nar/gkae1023
+  (the bacterial and archaeal models as shipped with barrnap 1.10.6;
+  Seemann T, https://github.com/tseemann/barrnap)
+- **ARAGORN** (tRNA and tmRNA in the ncRNA screen) — Laslett D, Canback B.
+  ARAGORN, a program to detect tRNA genes and tmRNA genes in nucleotide
+  sequences. Nucleic Acids Res. 2004;32(1):11–16. doi:10.1093/nar/gkh152
 - **MultiQC** — Ewels P, Magnusson M, Lundin S, Käller M. MultiQC:
   summarize analysis results for multiple tools and samples in a single
   report. Bioinformatics. 2016;32(19):3047–3048.

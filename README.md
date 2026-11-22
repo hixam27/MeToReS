@@ -30,6 +30,7 @@ Pooled non-redundant gene catalog (CD-HIT-EST)
    ├──► Taxonomic classification (Kaiju, proGenomes)
    ├──► Quantification (Salmon)
    ├──► Functional annotation (eggNOG-mapper)
+   ├──► ncRNA screen of the annotated genes (Infernal + Rfam, ARAGORN)
    ├──► Gene selection: genes with protein-level evidence (deseq2.gene_set)
    ├──► Differential expression (DESeq2, multi-contrast)
    │
@@ -78,7 +79,9 @@ MeToReS/
 │   └── chemistry_template.xlsx   # chemistry workbook template (optional module)
 ├── scripts/                      # R/Python analysis scripts called by the Snakefile
 ├── tests/
-│   └── test_safeguards.py        # positive and negative controls for safeguards S1–S4
+│   ├── test_safeguards.py        # positive and negative controls for safeguards S1–S4
+│   ├── test_gene_selection.py    # gene-set selection (deseq2.gene_set) and its reporting
+│   └── test_ncrna_screen.py      # ncRNA screen: model selection and hit parsing
 ├── databases/                    # reference databases (see Databases below)
 ├── fastq/                        # input reads
 ├── results/                      # pipeline outputs
@@ -142,6 +145,7 @@ bash installation/setup_databases.sh
 | eggNOG-mapper | functional annotation | ~48 GB |
 | SortMeRNA | rRNA removal | ~3 GB |
 | CARD (`card.json`) | antibiotic resistance genes (RGI) | ~52 MB |
+| Rfam 15 covariance models (bacterial and archaeal, from the barrnap 1.10.6 package) | ncRNA screen of the tested genes | ~110 MB |
 
 CARD is downloaded as the versioned 4.0.1 archive, so every install gets the
 same database. To use another release, set `CARD_VERSION` when running the
@@ -187,7 +191,9 @@ between-group and within-group variation of each element.
 `python tests/test_safeguards.py` runs each safeguard on small synthetic data
 with a known answer and checks that it flags what it should and nothing else
 (about one minute; no databases needed). `python tests/test_gene_selection.py`
-checks the gene-set selection (`deseq2.gene_set`) and its reporting.
+checks the gene-set selection (`deseq2.gene_set`) and its reporting, and
+`python tests/test_ncrna_screen.py` the model selection and hit parsing of the
+ncRNA screen (no tools needed).
 
 ---
 
@@ -274,7 +280,9 @@ and `chemical`.
 |---|---|---|
 | `salmon.libtype` | `ISR` | Library type for all samples (stranded dUTP); per-sample override in the samplesheet. Safeguard S2 checks each declared type against Salmon's auto-detection on the first `salmon.probe_reads` (500,000) read pairs (`salmon.check_libtype`) |
 | `gene_catalog.min_orf_len` | `150` | Minimum ORF length (bp) kept in the gene catalogue |
-| `deseq2.gene_set` | `coding` | Genes tested for differential expression and in everything built on it (VST, ordinations, MaAsLin2, partial correlation, downstream summaries, safeguards): `coding` = filtered genes with protein-level evidence (an eggNOG-mapper hit); `all` = every filtered gene (behaviour before v1.1.0). See *Genes tested* below |
+| `deseq2.gene_set` | `coding` | Genes tested for differential expression and in everything built on it (VST, ordinations, MaAsLin2, partial correlation, downstream summaries, safeguards): `coding` = filtered genes with protein-level evidence (an eggNOG-mapper hit and no structural ncRNA match); `all` = every filtered gene (behaviour before v1.1.0). See *Genes tested* below |
+| `ncrna_screen.families` | 18 structural Rfam families | rRNA, permuted tmRNA, RNase P, SRP and 6S RNA families searched among the genes with an eggNOG-mapper hit (tRNA and tmRNA with ARAGORN). Structural families only: cis-regulatory elements sit inside real mRNAs |
+| `ncrna_screen.models` | Rfam 15 models from barrnap 1.10.6 | Covariance-model files the families are taken from; the full Rfam (`Rfam.cm`) can be listed instead |
 | `deseq2.sf_type` | `poscounts` | DESeq2 size-factor method, suited to sparse metatranscriptomic counts |
 | `deseq2.independent_filtering` | `true` | DESeq2 independent filtering. Set to `false` to test every gene passing `deseq2.min_count`, so calls do not depend on a data-driven cutoff (fewer DEGs). `all_contrasts_summary.csv` reports the cutoff used and the number of borderline calls per contrast |
 | `pvalue` / `fold_change` | `0.05` / `2` | Thresholds for calling differentially expressed genes |
@@ -292,11 +300,18 @@ Prodigal predicts on non-coding RNA (rRNA, tRNA/tmRNA, other ncRNAs) and on
 library artefacts. In total-RNA libraries these can carry most of the counts
 of the filtered genes, and many of them would be called differentially
 expressed. By default (`deseq2.gene_set: "coding"`), only filtered genes with
-an eggNOG-mapper hit enter DESeq2 and the analyses built on it; the catalogue
-itself stays reference-free. `PIPELINE_SUMMARY.md` always reports the share of
-filtered genes and of their counts that have protein-level evidence (also per
-sample in `SAFEGUARDS_SUMMARY.md`); with `gene_set: "all"` it also reports the
-share of DEGs per contrast that are annotated.
+protein-level evidence enter DESeq2 and the analyses built on it; the catalogue
+itself stays reference-free. Protein-level evidence is an eggNOG-mapper hit and
+no match to a structural non-coding RNA: open reading frames predicted on
+abundant RNase P, SRP, tmRNA or rRNA genes can match unnamed orthologous
+groups, so the genes with an eggNOG-mapper hit are also searched with Infernal
+(`cmscan --rfam -g`, E ≤ 0.001) against the structural Rfam families in
+`ncrna_screen.families` and with ARAGORN for tRNA and tmRNA, and a gene with a
+hit is left out (`emapper_<group_col>/ncrna_screen/`). `PIPELINE_SUMMARY.md`
+always reports the share of filtered genes and of their counts that have
+protein-level evidence and what the screen left out (also per sample in
+`SAFEGUARDS_SUMMARY.md`); with `gene_set: "all"` it also reports the share of
+DEGs per contrast with protein-level evidence.
 
 ---
 
@@ -421,7 +436,7 @@ A manuscript describing MeToReS is in preparation. Until it is published,
 please cite the software:
 
 > Klaina H, Pin L, Marzec-Grządziel A, Falcone F, Puglia GD, Astrain JJ.
-> *MeToReS: Metatranscriptomics Toward Ecosystem Responses* (version 1.1.1)
+> *MeToReS: Metatranscriptomics Toward Ecosystem Responses* (version 1.2.0)
 > [Software]. https://github.com/hixam27/MeToReS
 
 GitHub's "Cite this repository" link (in the "About" box on the right of the

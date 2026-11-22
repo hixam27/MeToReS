@@ -110,7 +110,8 @@ deseq2:
   # carry most of the counts. This set feeds DESeq2 and everything built on it
   # (VST, ordinations, MaAsLin2, partial correlation, downstream summaries,
   # safeguards). PIPELINE_SUMMARY.md reports the protein-evidence share either way.
-  #   "coding": filtered genes with protein-level evidence (an eggNOG-mapper hit)
+  #   "coding": filtered genes with protein-level evidence: an eggNOG-mapper hit
+  #             and no structural ncRNA match (ncrna_screen below)
   #   "all":    every filtered gene (behaviour before v1.1.0)
   gene_set: "coding"
   # Optional: a different grouping for DESeq2 only (e.g. a finer split of
@@ -118,6 +119,55 @@ deseq2:
   # group_col: "deseq2_group"
   # ref_level: "control"
   # ref_level_filter: "treatment:untreated"   # column:value, when ref_level alone is ambiguous
+
+
+# =============================================================================
+# ncRNA screen — part of the protein-evidence gene set (deseq2.gene_set)
+# =============================================================================
+# An eggNOG-mapper hit alone is not proof of a protein: open reading frames
+# predicted on abundant structural RNAs (RNase P, SRP, tmRNA, rRNA) can match
+# unnamed orthologous groups. The filtered genes with an eggNOG-mapper hit are
+# searched with Infernal (cmscan --rfam -g) for the families below, with
+# ARAGORN for tRNA and tmRNA, and with SortMeRNA (sortmerna.db and idx_dir
+# above) for rRNA; a gene with a hit is not counted as protein-level evidence. Results: emapper_<group_col>/ncrna_screen/, reported in
+# PIPELINE_SUMMARY.md and S2 (with gene_set "all" too, where nothing is removed).
+ncrna_screen:
+  enabled: true
+  # Infernal covariance models. Default: the Rfam 15 models shipped with
+  # barrnap 1.10.6 (bacterial and archaeal), fetched and MD5-checked by
+  # installation/setup_databases.sh. The full Rfam (Rfam.cm) can be listed
+  # instead; only the families below are taken from the files.
+  models:
+    - "{base_dir}/databases/ncrna_screen/barrnap-1.10.6/bac.rRNA.cm"
+    - "{base_dir}/databases/ncrna_screen/barrnap-1.10.6/arc.rRNA.cm"
+    - "{base_dir}/databases/ncrna_screen/barrnap-1.10.6/bac.ncRNA.cm"
+    - "{base_dir}/databases/ncrna_screen/barrnap-1.10.6/arc.ncRNA.cm"
+  # Structural families only (Rfam accessions or names). Cis-regulatory
+  # elements (riboswitches, 5' leaders, attenuators) must stay out: they sit
+  # inside real mRNAs. With the full Rfam, also add RF00005 (tRNA), RF00023
+  # (tmRNA), RF01960 (SSU_rRNA_eukarya) and RF02543 (LSU_rRNA_eukarya).
+  families:
+    - RF00001   # 5S_rRNA
+    - RF00002   # 5_8S_rRNA
+    - RF00177   # SSU_rRNA_bacteria
+    - RF01959   # SSU_rRNA_archaea
+    - RF02541   # LSU_rRNA_bacteria
+    - RF02540   # LSU_rRNA_archaea
+    - RF04321   # tmRNA_permuted
+    - RF00010   # RNaseP_bact_a
+    - RF00011   # RNaseP_bact_b
+    - RF00373   # RNaseP_arch
+    - RF02357   # RNaseP-T
+    - RF01854   # Bacteria_large_SRP
+    - RF00169   # Bacteria_small_SRP
+    - RF04183   # Bacteroidales_small_SRP
+    - RF01857   # Archaea_SRP
+    - RF00013   # 6S
+    - RF01685   # 6S-Flavo
+    - RF02566   # Ms1 (6S-like RNA of Actinomycetota)
+  evalue: 0.001   # cmscan -E: hits with a larger E-value are ignored
+  aragorn: true   # tRNA and tmRNA with ARAGORN (-t -m -l); the barrnap models include no tRNA or standard tmRNA model
+  sortmerna: true # rRNA with SortMeRNA (default settings): the glocal model search misses rRNA fragments inside a gene
 
 
 # =============================================================================

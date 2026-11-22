@@ -38,6 +38,9 @@
 #                #578, #589, #600). This script fetches the same files from
 #                the current domain instead.
 #   SortMeRNA  : the SortMeRNA v4.3.4 release tarball.
+#   ncRNA screen models : the Rfam 15 covariance models shipped with barrnap
+#                1.10.6, taken from its bioconda package (no need to install
+#                barrnap itself) and checked against fixed MD5 sums.
 ###############################################################################
 set -uo pipefail  # NOT -e: one database failing shouldn't abort the rest
 
@@ -70,7 +73,7 @@ FAILED=""
 if [ -z "${SKIP_KAIJU:-}" ]; then
     KAIJU_INDEX="${KAIJU_INDEX:-progenomes}"
     echo ""
-    echo "[1/4] Kaiju (${KAIJU_INDEX})..."
+    echo "[1/5] Kaiju (${KAIJU_INDEX})..."
     if [ "${KAIJU_INDEX}" = "progenomes" ]; then
         # kaiju-makedb's own proGenomes download step is broken
         # (github.com/bioinformatics-centre/kaiju/issues/273), so the
@@ -98,7 +101,7 @@ if [ -z "${SKIP_KAIJU:-}" ]; then
         echo "      ${DB_DIR}/kaiju/${KAIJU_INDEX}/"
     fi
 else
-    echo "[1/4] Kaiju: skipped (SKIP_KAIJU set)"
+    echo "[1/5] Kaiju: skipped (SKIP_KAIJU set)"
 fi
 
 # =============================================================================
@@ -107,7 +110,7 @@ fi
 if [ -z "${SKIP_CARD:-}" ]; then
     echo ""
     CARD_VERSION="${CARD_VERSION:-4.0.1}"
-    echo "[2/4] CARD ${CARD_VERSION}..."
+    echo "[2/5] CARD ${CARD_VERSION}..."
     mkdir -p "${DB_DIR}/card"
     (
         cd "${DB_DIR}/card" && \
@@ -118,7 +121,7 @@ if [ -z "${SKIP_CARD:-}" ]; then
     ) && echo "      card.json (CARD ${CARD_VERSION}) ready in ${DB_DIR}/card/" \
       || { echo "      FAILED — check network access to card.mcmaster.ca"; FAILED="${FAILED} card"; }
 else
-    echo "[2/4] CARD: skipped (SKIP_CARD set)"
+    echo "[2/5] CARD: skipped (SKIP_CARD set)"
 fi
 
 # =============================================================================
@@ -126,7 +129,7 @@ fi
 # =============================================================================
 if [ -z "${SKIP_EGGNOG:-}" ]; then
     echo ""
-    echo "[3/4] eggNOG-mapper database (this is large, budget real time)..."
+    echo "[3/5] eggNOG-mapper database (this is large, budget real time)..."
     mkdir -p "${DB_DIR}/eggnog-mapper"
     # NOTE: the packaged download_eggnog_data.py hardcodes the dead domain
     # eggnogdb.embl.de and fails with DNS/404 errors — this is a widely
@@ -163,7 +166,7 @@ if [ -z "${SKIP_EGGNOG:-}" ]; then
         FAILED="${FAILED} eggnog"
     fi
 else
-    echo "[3/4] eggNOG: skipped (SKIP_EGGNOG set)"
+    echo "[3/5] eggNOG: skipped (SKIP_EGGNOG set)"
 fi
 
 # =============================================================================
@@ -171,7 +174,7 @@ fi
 # =============================================================================
 if [ -z "${SKIP_SORTMERNA:-}" ]; then
     echo ""
-    echo "[4/4] SortMeRNA database..."
+    echo "[4/5] SortMeRNA database..."
     mkdir -p "${DB_DIR}/sortmerna" "${DB_DIR}/sortmerna/idx"
     DB_FASTA="${DB_DIR}/sortmerna/smr_v4.3_default_db.fasta"
     if [ -s "${DB_FASTA}" ]; then
@@ -194,7 +197,44 @@ if [ -z "${SKIP_SORTMERNA:-}" ]; then
         echo "      correctly)."
     fi
 else
-    echo "[4/4] SortMeRNA: skipped (SKIP_SORTMERNA set)"
+    echo "[4/5] SortMeRNA: skipped (SKIP_SORTMERNA set)"
+fi
+
+# =============================================================================
+# 5. ncRNA screen models (ncrna_screen in config.yaml)
+# =============================================================================
+# The bacterial and archaeal Rfam 15 models that barrnap 1.10.6 ships (rRNA and
+# ncRNA), read from its bioconda package (~275 MB download, ~110 MB kept).
+# Only the four .cm files are kept; the pipeline takes the structural families
+# it needs from them (ncrna_screen.families). The MD5 sums pin the exact files.
+if [ -z "${SKIP_NCRNA:-}" ]; then
+    echo ""
+    echo "[5/5] ncRNA screen models (Rfam 15, from the barrnap 1.10.6 package)..."
+    NC_DIR="${DB_DIR}/ncrna_screen/barrnap-1.10.6"
+    BARRNAP_PKG="barrnap-1.10.6-pl5321hdfd78af_0"
+    BARRNAP_URL="https://conda.anaconda.org/bioconda/noarch/${BARRNAP_PKG}.conda"
+    NC_MD5="396011cbb3539f8e7a84d9a602944f8e  bac.rRNA.cm
+4bd984758b23de1e465c8db02df76f28  arc.rRNA.cm
+59b1f0a0a7eb3de4df10471bbfd9a877  bac.ncRNA.cm
+959fa69cfd4f1a5695d9e3efe9cc2a59  arc.ncRNA.cm"
+    mkdir -p "${NC_DIR}"
+    if (cd "${NC_DIR}" && echo "${NC_MD5}" | md5sum -c --quiet - >/dev/null 2>&1); then
+        echo "      Already present (MD5 checked) — skipping download."
+    else
+        (
+            cd "${NC_DIR}" && \
+            wget -q -O barrnap.conda "${BARRNAP_URL}" && \
+            unzip -p barrnap.conda "pkg-${BARRNAP_PKG}.tar.zst" | zstd -dc | \
+                tar -x --strip-components=2 -f - \
+                    db/bac/bac.rRNA.cm db/arc/arc.rRNA.cm db/bac/bac.ncRNA.cm db/arc/arc.ncRNA.cm && \
+            rm -f barrnap.conda && \
+            echo "${NC_MD5}" | md5sum -c --quiet -
+        ) && echo "      bac/arc rRNA and ncRNA models ready in ${NC_DIR}/ (MD5 checked)" \
+          || { echo "      FAILED — check network access to conda.anaconda.org, or the MD5 sums"; \
+               FAILED="${FAILED} ncrna"; }
+    fi
+else
+    echo "[5/5] ncRNA screen models: skipped (SKIP_NCRNA set)"
 fi
 
 # =============================================================================

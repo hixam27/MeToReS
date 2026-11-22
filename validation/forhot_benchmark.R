@@ -22,6 +22,11 @@
 #   Rscript validation/forhot_benchmark.R \
 #     --results results_forhot --samplesheet examples/forhot/samplesheet_forhot.csv \
 #     --published /path/to/HZBZQE --out validation/forhot_benchmark
+#
+# --exclude_genes FILE leaves the listed genes out of the KO counts (first
+# column; a header "gene" is skipped), e.g. the ncRNA screen hits
+# (emapper_group/ncrna_screen/ncrna_hits.tsv), to check that the comparison
+# does not depend on them.
 
 suppressPackageStartupMessages({
   library(optparse); library(data.table); library(DESeq2)
@@ -31,7 +36,8 @@ o <- parse_args(OptionParser(option_list = list(
   make_option("--published"), make_option("--out"),
   make_option("--group_col", default = "group"),
   make_option("--min_count", type = "integer", default = 10),
-  make_option("--alpha", type = "double", default = 0.05)
+  make_option("--alpha", type = "double", default = 0.05),
+  make_option("--exclude_genes", default = NULL)
 )))
 dir.create(o$out, showWarnings = FALSE, recursive = TRUE)
 say <- function(...) cat(..., "\n", sep = "")
@@ -47,6 +53,14 @@ filt <- fread(file.path(o$results, "deg", paste0(o$group_col, "_deg_results"),
               "transcript_abundance_quantification_table_filter.csv"), select = 1)
 genes <- filt[[1]]
 say("Genes passing the MeToReS filter: ", length(genes))
+excluded <- character(0)
+if (!is.null(o$exclude_genes)) {
+  ex <- unique(fread(o$exclude_genes, header = FALSE, sep = "\t", select = 1, colClasses = "character")[[1]])
+  ex <- setdiff(ex, "gene")
+  excluded <- intersect(genes, ex)
+  genes <- setdiff(genes, excluded)
+  say("Genes left out (--exclude_genes): ", length(excluded))
+}
 
 cnt <- NULL
 for (s in ss$sra) {
@@ -73,6 +87,10 @@ setnames(em, 1, "query")
 g2k <- em[KEGG_ko != "-" & KEGG_ko != "", .(KO = unlist(strsplit(KEGG_ko, ","))), by = query]
 g2k[, KO := sub("^ko:", "", KO)]
 g2k <- unique(g2k)
+if (length(excluded)) {
+  say("Of these, genes with a KO left out: ", g2k[query %chin% excluded, uniqueN(query)])
+  g2k <- g2k[!query %chin% excluded]
+}
 say("Filtered genes with a KO: ", uniqueN(g2k$query), "; distinct KOs: ", uniqueN(g2k$KO))
 
 m <- merge(g2k, cnt, by.x = "query", by.y = "Name")
@@ -173,6 +191,9 @@ rep <- c(
  "(not committed or tagged before the run), so every version computed is reported.", "",
  sprintf("Genes passing the MeToReS filter: %d; with a KO: %d; KOs quantified: %d.",
          length(genes), uniqueN(g2k$query), nrow(kmat)),
+ if (!is.null(o$exclude_genes))
+   sprintf("Genes left out with --exclude_genes (%s): %d, before the counts above.",
+           basename(o$exclude_genes), length(excluded)),
  sprintf("Published DE KOs (FDR < 0.05): both sites %d, MTW %d, LTW %d. Ribosomal-protein KOs in the published list: %d.",
          c1$n_pub, c1m$n_pub, c1l$n_pub, length(ribo)),
  sprintf("Share of Salmon mapped reads that end up in KO counts: %s-%s %% per sample.",

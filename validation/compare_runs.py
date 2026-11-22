@@ -268,6 +268,10 @@ def collect(R, gc):
             gs.get("n_with_protein_evidence"))
         put("geneset:counts:pct", "deg", "% of filtered-gene counts with protein-level evidence",
             gs.get("pct_counts_with_protein_evidence"))
+        if gs.get("ncrna_screen"):
+            put("geneset:n_eggnog", "deg", "Filtered genes with an eggNOG-mapper hit", gs.get("n_eggnog_hit"))
+            put("geneset:n_ncrna", "deg", "Of these, left out by the ncRNA screen",
+                gs["ncrna_screen"].get("n_excluded"))
 
     k = read_json(os.path.join(R, "kaiju", "kaiju_summary.json")) or {}
     put("kaiju", "kaiju", "Kaiju: % catalogue ORFs classified", k.get("classification_rate"))
@@ -405,7 +409,7 @@ def _spearman(x, y):
 
 
 # Folders written from gene selection onward (what a level-1a re-run rewrites).
-STAGE_DIRS = ("deg/{gc}_deg_results", "downstream_{gc}", "constrained_ordination_{gc}", "chemical",
+STAGE_DIRS = ("emapper_{gc}/ncrna_screen", "deg/{gc}_deg_results", "downstream_{gc}", "constrained_ordination_{gc}", "chemical",
               "chemical_{gc}", "maaslin2_{gc}", "bioindicators_{gc}", "resistance_{gc}", "safeguards")
 TABLE_EXT = (".csv", ".tsv", ".txt", ".json")
 

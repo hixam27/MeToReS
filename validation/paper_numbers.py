@@ -91,10 +91,24 @@ gs = first(f"deg/{GC}_deg_results/gene_set_summary.json")
 if gs:
     g = json.load(open(gs))
     print(f"  gene set (deseq2.gene_set) = {g['gene_set']}; genes passed to DESeq2 = {g['n_genes_selected']:,}")
-    print(f"  with protein-level evidence (eggNOG-mapper hit) = {g['n_with_protein_evidence']:,} "
+    print(f"  with protein-level evidence ({g.get('evidence', 'eggNOG-mapper hit')}) = "
+          f"{g['n_with_protein_evidence']:,} "
           f"({g['pct_genes_with_protein_evidence']}% of filtered genes, "
           f"{g['pct_counts_with_protein_evidence']}% of their counts; per sample "
           f"{g['pct_counts_min']}-{g['pct_counts_max']}%)")
+    sc = g.get("ncrna_screen")
+    if sc:
+        print(f"  with an eggNOG-mapper hit = {g['n_eggnog_hit']:,}; left out by the ncRNA screen = "
+              f"{sc['n_excluded']:,} ({sc['pct_of_eggnog_hit_genes']}% of them; "
+              f"{sc['pct_of_eggnog_hit_counts']}% of their counts, "
+              f"{sc['pct_counts_excluded']}% of the filtered-gene counts)")
+        for k, v in sc.get("genes_by_family", {}).items():
+            print(f"    {k}: {v:,} genes")
+        print(f"  screen: {sc.get('cmscan')}; {sc.get('aragorn')}")
+        for m in sc.get("models", []):
+            print(f"    model file {os.path.basename(m['file'])}  MD5 {m['md5']}")
+        if sc.get("families_missing"):
+            print(f"    families not in the model files: {', '.join(sc['families_missing'])}")
 s = first(f"deg/{GC}_deg_results/all_contrasts_summary.csv")
 if s:
     t = pd.read_csv(s)

@@ -9,6 +9,7 @@ dependencies:
   - alsa-lib=1.2.16.1
   - amply=0.1.7
   - annotated-types=0.7.0
+  - aragorn=1.2.41
   - argcomplete=3.7.0
   - argparse-dataclass=2.0.0
   - aria2=1.37.0
@@ -122,6 +123,7 @@ dependencies:
   - idna=3.18
   - immutables=0.21
   - importlib-metadata=9.0.0
+  - infernal=1.1.5
   - jinja2=3.1.6
   - joblib=1.5.3
   - jq=1.8.2

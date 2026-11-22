@@ -21,7 +21,7 @@ salmon:
 
 deseq2:
   formula: "~ gradient + group"   # paired: AT and ET plots of the same gradient (8 gradients)
-  gene_set: "coding"              # the v1.1.0 default, stated here for the record
+  gene_set: "coding"              # the default: eggNOG-mapper hit, no structural ncRNA match (v1.2.0)
 
 constrained_ordination:
   enabled: true

@@ -10,6 +10,7 @@ Run them from the MeToReS folder with the `metores` environment active.
 | `paper_numbers.py` | Prints every number the manuscript takes from one run; with Snakemake log files, also wall-clock time per rule. |
 | `forhot_benchmark.R` | Compares the ForHot run with the published read-based analysis (Söllinger *et al.*, 2022) at the KO level: the comparison criteria, their sensitivity to normalisation and design, and the assembly-origin diagnostics. |
 | `forhot_checks.R` | Checks on the ForHot run: sample mapping against the published per-sample KO counts, rRNA and taxonomy of the filtered genes, and the share of reads they hold. |
+| `tail_check.py` | Estimates the protein-coding share of the reads in the genes that fail the expression filter: draws genes in proportion to their counts and runs eggNOG-mapper and the ncRNA screen on them, with the config's settings. Changes nothing in the pipeline. |
 | `gene_classes.py` | Puts every filtered gene in one class (protein-coding, rRNA, tRNA/tmRNA, other ncRNA, artefact signs, unannotated with or without a protein-coding pattern) and reports each class's share of the counts and, given a run with `deseq2.gene_set: "all"`, of the DEGs. The analysis behind `gene_set: "coding"`. Needs the tools in `gene_classes_env.yml`. |
 
 **Published ForHot files** (DataverseNO doi:10.18710/HZBZQE, CC0) used by the
@@ -39,6 +40,17 @@ python validation/gene_classes.py --results results_forhot --group_col group \
     --sensitive_db databases/sortmerna/smr_v4.3_sensitive_db.fasta \
     --degs results_forhot_all/deg/group_deg_results/ET_vs_AT/differential_genes.csv \
     --threads 8 --out validation/forhot_gene_classes
+
+# Protein-coding reads outside the expression filter (metores environment, a few CPU hours)
+python validation/tail_check.py --results results_forhot \
+    --samplesheet examples/forhot/samplesheet_forhot.csv --group_col group \
+    --configfile config/config.yaml --threads 16 --out validation/forhot_tail_check
+
+# Comparison without the genes that the ncRNA screen left out
+Rscript validation/forhot_benchmark.R --results results_forhot \
+    --samplesheet examples/forhot/samplesheet_forhot.csv \
+    --published /path/to/HZBZQE --out validation/forhot_benchmark_screened \
+    --exclude_genes results_forhot/emapper_group/ncrna_screen/ncrna_hits.tsv
 
 # Numbers for the paper
 python validation/paper_numbers.py results_forhot group > validation/paper_numbers.txt

@@ -50,6 +50,7 @@ PY_KAIJU         = f"{SCRIPTS_DIR}/kaiju_process.py"
 PY_MERGE_TAX     = f"{SCRIPTS_DIR}/merge_taxonomy.py"
 PY_PIPELINE_SUMMARY = f"{SCRIPTS_DIR}/generate_pipeline_summary.py"
 PY_SELECT_GENES  = f"{SCRIPTS_DIR}/select_coding_genes.py"
+PY_SCREEN_NCRNA  = f"{SCRIPTS_DIR}/screen_ncrna.py"
 
 if not os.path.exists(config["samplesheet"]):
     sys.exit(
@@ -87,11 +88,28 @@ if GROUP_COL not in samples_df.columns:
 DESEQ2_CONFIG   = config.get("deseq2", {})
 DESEQ_GROUP_COL = DESEQ2_CONFIG.get("group_col") or GROUP_COL
 DESEQ_REF_LEVEL = DESEQ2_CONFIG.get("ref_level") or config.get("ref_level")
-# Genes tested: "coding" = filtered genes with an eggNOG-mapper hit (default);
-# "all" = every filtered gene (behaviour before v1.1.0).
+# Genes tested: "coding" = filtered genes with an eggNOG-mapper hit and no
+# structural ncRNA match (ncrna_screen; default); "all" = every filtered gene
+# (behaviour before v1.1.0).
 DESEQ_GENE_SET  = str(DESEQ2_CONFIG.get("gene_set", "coding")).lower()
 if DESEQ_GENE_SET not in ("coding", "all"):
     raise ValueError(f"ERROR: deseq2.gene_set must be \"coding\" or \"all\", not {DESEQ_GENE_SET!r}")
+
+# ncRNA screen (part of the protein-evidence gene set; see ncrna_screen: in config.yaml)
+NCRNA_CONFIG   = config.get("ncrna_screen", {}) or {}
+NCRNA_ENABLED  = bool(NCRNA_CONFIG.get("enabled", True))
+NCRNA_MODELS   = NCRNA_CONFIG.get("models", []) or []
+NCRNA_MODELS   = [NCRNA_MODELS] if isinstance(NCRNA_MODELS, str) else list(NCRNA_MODELS)
+NCRNA_FAMILIES = [str(f) for f in (NCRNA_CONFIG.get("families", []) or [])]
+if NCRNA_ENABLED:
+    if not NCRNA_MODELS or not NCRNA_FAMILIES:
+        raise ValueError("ERROR: ncrna_screen.models and ncrna_screen.families must be set "
+                         "when ncrna_screen.enabled is true")
+    _missing_models = [m for m in NCRNA_MODELS if not os.path.exists(m)]
+    if _missing_models:
+        sys.exit("ERROR: ncRNA screen models not found:\n  " + "\n  ".join(_missing_models) +
+                 "\nRun `SKIP_KAIJU=1 SKIP_CARD=1 SKIP_EGGNOG=1 SKIP_SORTMERNA=1 bash "
+                 "installation/setup_databases.sh` to fetch them, or set ncrna_screen.models.")
 
 if DESEQ_GROUP_COL not in samples_df.columns:
     raise ValueError(
@@ -137,6 +155,9 @@ DEG_RESULTS      = f"{deg_dir}/{GROUP_COL}_deg_results"
 FILTER_MATRIX    = f"{DEG_RESULTS}/transcript_abundance_quantification_table_filter.csv"
 TESTED_MATRIX    = f"{DEG_RESULTS}/transcript_abundance_quantification_table_filter_coding.csv"
 GENE_SET_JSON    = f"{DEG_RESULTS}/gene_set_summary.json"
+NCRNA_DIR        = f"{emapper_dir}/ncrna_screen"
+NCRNA_HITS       = f"{NCRNA_DIR}/ncrna_hits.tsv"
+NCRNA_JSON       = f"{NCRNA_DIR}/ncrna_screen.json"
 
 CLEAN_FASTQ1 = f"{reads_dir}/{{sra}}/rmrRNA/{{sra}}_rmrRNA.fastq.1.gz"
 CLEAN_FASTQ2 = f"{reads_dir}/{{sra}}/rmrRNA/{{sra}}_rmrRNA.fastq.2.gz"
@@ -1015,21 +1036,71 @@ rule filter_genes:
         """
 
 
+# ncRNA screen of the filtered genes with an eggNOG-mapper hit: Infernal
+# (structural Rfam families, ncrna_screen.families), ARAGORN (tRNA, tmRNA) and
+# SortMeRNA (rRNA; the database and index of the read filter).
+# Open reading frames predicted on abundant structural RNAs (RNase P, SRP,
+# tmRNA, rRNA) can match unnamed orthologous groups; select_coding_genes
+# leaves the genes with a hit out of the protein-evidence set.
+rule ncrna_screen:
+    input:
+        reference   = f"{catalog_dir}/all_longest_orfs_cds_rmdup_id.fasta",
+        annotations = f"{emapper_dir}/all_genes_emapper.emapper.annotations",
+        models      = NCRNA_MODELS,
+        smr_index   = (f"{smr_index_dir}/.index_done" if NCRNA_CONFIG.get("sortmerna", True) else [])
+    output:
+        hits    = NCRNA_HITS,
+        summary = NCRNA_JSON
+    params:
+        out_dir   = NCRNA_DIR,
+        families  = ",".join(NCRNA_FAMILIES),
+        evalue    = NCRNA_CONFIG.get("evalue", 0.001),
+        aragorn   = "" if NCRNA_CONFIG.get("aragorn", True) else "--no_aragorn",
+        sortmerna = (f"--sortmerna_bin {config['sortmerna']['bin']} "
+                     f"--sortmerna_db {config['sortmerna']['db']} "
+                     f"--sortmerna_idx {config['sortmerna']['idx_dir']}"
+                     if NCRNA_CONFIG.get("sortmerna", True) else "")
+    resources:
+        mem_mb  = 16000,
+        runtime = 480
+    threads: 16
+    shell:
+        """
+        set -e
+        mkdir -p {params.out_dir}
+        {{ grep -v '^#' {input.annotations} || true; }} | cut -f1 | sed '/^$/d' \
+            > {params.out_dir}/eggnog_hit_ids.txt
+        seqkit grep -f {params.out_dir}/eggnog_hit_ids.txt {input.reference} \
+            -o {params.out_dir}/eggnog_hit_genes.fasta
+        python {PY_SCREEN_NCRNA} \
+            --genes    {params.out_dir}/eggnog_hit_genes.fasta \
+            --models   {input.models} \
+            --families {params.families} \
+            --evalue   {params.evalue} {params.aragorn} {params.sortmerna} \
+            --threads  {threads} \
+            --out_dir  {params.out_dir}
+        """
+
+
 # Genes that enter DESeq2 (deseq2.gene_set). "coding" keeps the filtered genes
-# with protein-level evidence (an eggNOG-mapper hit); "all" copies the filtered
-# matrix, so the DAG is the same in both modes. The JSON reports the share of
-# genes and counts with protein-level evidence in either mode.
+# with protein-level evidence (an eggNOG-mapper hit and, with ncrna_screen
+# enabled, no structural ncRNA match); "all" copies the filtered matrix, so
+# the DAG is the same in both modes. The JSON reports the share of genes and
+# counts with protein-level evidence, and what the screen removed, in either mode.
 rule select_coding_genes:
     input:
         filtered_matrix = FILTER_MATRIX,
         annotations     = f"{emapper_dir}/all_genes_emapper.emapper.annotations",
+        ncrna_hits      = (NCRNA_HITS if NCRNA_ENABLED else []),
+        ncrna_json      = (NCRNA_JSON if NCRNA_ENABLED else []),
         quant_files     = expand(f"{quant_dir}/{{sra}}_quant/quant.sf", sra=SRAS),
         samplesheet     = config["samplesheet"]
     output:
         matrix  = TESTED_MATRIX,
         summary = GENE_SET_JSON
     params:
-        gene_set = DESEQ_GENE_SET
+        gene_set = DESEQ_GENE_SET,
+        ncrna    = (f"--ncrna_hits {NCRNA_HITS} --ncrna_json {NCRNA_JSON}" if NCRNA_ENABLED else "")
     resources:
         mem_mb  = 16000,
         runtime = 60
@@ -1038,7 +1109,7 @@ rule select_coding_genes:
         """
         python {PY_SELECT_GENES} \
             --matrix      {input.filtered_matrix} \
-            --annotations {input.annotations} \
+            --annotations {input.annotations} {params.ncrna} \
             --samplesheet {input.samplesheet} \
             --quant_dir   {quant_dir} \
             --gene_set    {params.gene_set} \

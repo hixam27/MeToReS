@@ -5,6 +5,9 @@ and its reporting in safeguard S2 and the pipeline summary.
 Small synthetic inputs where the answer is known by construction:
   coding  keeps exactly the filtered genes with an eggNOG-mapper hit, lines
           unchanged; counts shares overall and per sample are right
+  ncRNA   with --ncrna_hits, eggNOG-hit genes that match a structural ncRNA
+          are left out and reported (genes, counts, families); hits on genes
+          without an eggNOG hit or outside the filter change nothing
   all     output is byte-identical to the filtered matrix; same shares reported
   none    no annotated gene: "coding" stops with an error, "all" still runs
   S2      the per-sample share appears in library_complexity.json and in
@@ -64,14 +67,22 @@ def build(w, annotated):
     return rows
 
 
-def select(w, mode, expect_ok=True):
+def select(w, mode, expect_ok=True, extra=(), tag=""):
     return run([os.path.join(SCRIPTS, "select_coding_genes.py"),
                 "--matrix", os.path.join(w, "deg", "filter.csv"),
                 "--annotations", os.path.join(w, "ann.emapper.annotations"),
                 "--samplesheet", os.path.join(w, "samplesheet.csv"),
                 "--quant_dir", os.path.join(w, "quant"), "--gene_set", mode,
-                "--out_matrix", os.path.join(w, "deg", f"coding_{mode}.csv"),
-                "--out_json", os.path.join(w, "deg", f"gene_set_{mode}.json")], expect_ok)
+                "--out_matrix", os.path.join(w, "deg", f"coding_{mode}{tag}.csv"),
+                "--out_json", os.path.join(w, "deg", f"gene_set_{mode}{tag}.json")] + list(extra), expect_ok)
+
+
+def ncrna_hits(w, rows, name="ncrna_hits.tsv"):
+    path = os.path.join(w, name)
+    with open(path, "w") as fh:
+        fh.write("gene\ttool\tfamily\taccession\tevalue\tscore\n")
+        fh.writelines(f"{g}\t{t}\t{f}\t{a}\t1e-10\t50.0\n" for g, t, f, a in rows)
+    return path
 
 
 def main():
@@ -91,6 +102,43 @@ def main():
         check("coding JSON: overall share and range",
               (j["pct_counts_with_protein_evidence"], j["pct_counts_min"], j["pct_counts_max"]) == (66.1, 57.1, 85.0), str(j))
         check("genes outside the filter are ignored", j["counts_filtered"] == 310.0, str(j["counts_filtered"]))
+
+        # ncRNA screen: g4 (eggNOG hit) matches RNase P RNA and a tRNA; g1 (no eggNOG
+        # hit) and g7 (outside the filter) also have hits, which change nothing
+        hits = ncrna_hits(w, [("g4", "cmscan", "RNaseP_bact_a", "RF00010"),
+                              ("g4", "aragorn", "tRNA", "-"),
+                              ("g1", "cmscan", "Bacteria_large_SRP", "RF01854"),
+                              ("g7", "cmscan", "RNaseP_bact_a", "RF00010")])
+        select(w, "coding", extra=["--ncrna_hits", hits], tag="_nc")
+        out = open(os.path.join(w, "deg", "coding_coding_nc.csv")).readlines()
+        check("ncRNA: the matching eggNOG-hit gene is left out, lines unchanged",
+              out == [rows[0], rows[2], rows[6]], f"got {out}")
+        jn = json.load(open(os.path.join(w, "deg", "gene_set_coding_nc.json")))
+        sc = jn.get("ncrna_screen") or {}
+        # g4 holds 40 + 5 = 45 of 310 filtered counts; 45 of the 205 eggNOG-hit counts
+        check("ncRNA JSON: genes", (jn["n_eggnog_hit"], jn["n_with_protein_evidence"], jn["n_genes_selected"],
+                                     sc.get("n_excluded")) == (3, 2, 2, 1), str(jn))
+        check("ncRNA JSON: counts left out", (sc.get("counts_excluded"), sc.get("pct_counts_excluded"),
+                                               sc.get("pct_of_eggnog_hit_counts")) == (45.0, 14.5, 22.0), str(sc))
+        check("ncRNA JSON: families of the genes left out",
+              sc.get("genes_by_family") == {"RNaseP_bact_a (RF00010)": 1, "tRNA (ARAGORN)": 1}, str(sc))
+        check("ncRNA JSON: shares of the remaining set",
+              (jn["pct_counts_with_protein_evidence"], jn["per_sample"]["S1"]["pct_counts_with_protein_evidence"])
+              == (51.6, 38.1), str(jn))
+        check("ncRNA JSON: evidence label", jn["evidence"] == "eggNOG-mapper hit, no structural ncRNA match",
+              jn["evidence"])
+        select(w, "all", extra=["--ncrna_hits", hits], tag="_nc")
+        same = open(os.path.join(w, "deg", "filter.csv"), "rb").read() == \
+            open(os.path.join(w, "deg", "coding_all_nc.csv"), "rb").read()
+        jan = json.load(open(os.path.join(w, "deg", "gene_set_all_nc.json")))
+        check("ncRNA, all: output unchanged, screened share reported",
+              same and jan["pct_counts_with_protein_evidence"] == 51.6 and jan["n_genes_selected"] == 6, str(jan))
+        allhit = ncrna_hits(w, [(g, "cmscan", "RNaseP_bact_a", "RF00010") for g in ("g2", "g4", "g6")],
+                            name="ncrna_hits_all.tsv")
+        p = select(w, "coding", expect_ok=False, extra=["--ncrna_hits", allhit], tag="_nc2")
+        check("ncRNA: every eggNOG-hit gene matching stops with an error",
+              p.returncode != 0 and "matches a structural ncRNA" in p.stderr, p.stderr)
+        check("without --ncrna_hits the JSON has no screen", j.get("ncrna_screen") is None, str(j.get("ncrna_screen")))
 
         select(w, "all")
         same = open(os.path.join(w, "deg", "filter.csv"), "rb").read() == \
@@ -142,6 +190,18 @@ def main():
               "with protein-level evidence: 3 (50.0% of genes, 66.1% of counts; per sample 57.1-85.0%)" in ps, ps[:600])
         check("summary, all mode: share of DEGs with protein-level evidence",
               "50.0% with protein-level evidence" in ps, ps)
+        # same, with the ncRNA screen: g4 no longer counts (1 of the 4 DEGs left)
+        os.makedirs(os.path.join(res, "emapper_group", "ncrna_screen"), exist_ok=True)
+        os.replace(hits, os.path.join(res, "emapper_group", "ncrna_screen", "ncrna_hits.tsv"))
+        os.replace(os.path.join(w, "deg", "gene_set_all_nc.json"), os.path.join(dr, "gene_set_summary.json"))
+        run([os.path.join(SCRIPTS, "generate_pipeline_summary.py"), "--results_dir", res,
+             "--group_col", "group", "--out_file", os.path.join(res, "PIPELINE_SUMMARY.md")])
+        ps = open(os.path.join(res, "PIPELINE_SUMMARY.md")).read()
+        check("summary reports what the ncRNA screen left out",
+              "Left out by the ncRNA screen: 1 of 3 genes with an eggNOG-mapper hit (22.0% of their counts, "
+              "14.5% of the filtered-gene counts): RNaseP_bact_a (RF00010) 1; tRNA (ARAGORN) 1" in ps, ps[:900])
+        check("summary, all mode with the screen: matching genes do not count as evidence",
+              "25.0% with protein-level evidence" in ps, ps)
 
         # No annotated filtered gene
         build(w, ["g7"])

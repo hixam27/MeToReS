@@ -51,6 +51,11 @@ dependencies:
   - eggnog-mapper=2.1.13
   - diamond=2.2.4
 
+  # ── ncRNA screen of the tested genes (ncrna_screen) ─────────────────────
+  # Rfam models: see installation/setup_databases.sh (from barrnap 1.10.6)
+  - infernal=1.1.5
+  - aragorn=1.2.41
+
   # ── Python scientific stack (samplesheet/matrix handling, chemical parsing) ─
   - pandas
   - numpy
