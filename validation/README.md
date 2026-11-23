@@ -10,6 +10,7 @@ Run them from the MeToReS folder with the `metores` environment active.
 | `paper_numbers.py` | Prints every number the manuscript takes from one run; with Snakemake log files, also wall-clock time per rule. |
 | `forhot_benchmark.R` | Compares the ForHot run with the published read-based analysis (Söllinger *et al.*, 2022) at the KO level: the comparison criteria, their sensitivity to normalisation and design, and the assembly-origin diagnostics. |
 | `forhot_checks.R` | Checks on the ForHot run: sample mapping against the published per-sample KO counts, rRNA and taxonomy of the filtered genes, and the share of reads they hold. |
+| `level2_diagnostics.py` | Post hoc, after `compare_runs.py --tolerance level2`: the detail behind two KO checks. The top-20 KOs with ranks, abundances and gene counts in both runs; each KO×direction call not confirmed in the other run, with the gene behind it and its identical-sequence twin in the other run's catalogue. The criteria are not changed. |
 | `tail_check.py` | Estimates the protein-coding share of the reads in the genes that fail the expression filter: draws genes in proportion to their counts and runs eggNOG-mapper and the ncRNA screen on them, with the config's settings. Changes nothing in the pipeline. |
 | `gene_classes.py` | Puts every filtered gene in one class (protein-coding, rRNA, tRNA/tmRNA, other ncRNA, artefact signs, unannotated with or without a protein-coding pattern) and reports each class's share of the counts and, given a run with `deseq2.gene_set: "all"`, of the DEGs. The analysis behind `gene_set: "coding"`. Needs the tools in `gene_classes_env.yml`. |
 
@@ -40,6 +41,11 @@ python validation/gene_classes.py --results results_forhot --group_col group \
     --sensitive_db databases/sortmerna/smr_v4.3_sensitive_db.fasta \
     --degs results_forhot_all/deg/group_deg_results/ET_vs_AT/differential_genes.csv \
     --threads 8 --out validation/forhot_gene_classes
+
+# What lies behind the level-2 KO checks (post hoc)
+python validation/level2_diagnostics.py results_forhot /path/to/second_installation/results_forhot \
+    --group_col group --samplesheet examples/forhot/samplesheet_forhot.csv \
+    --out validation/forhot_level2_diagnostics.md
 
 # Protein-coding reads outside the expression filter (metores environment, a few CPU hours)
 python validation/tail_check.py --results results_forhot \

@@ -104,7 +104,7 @@ if gs:
               f"{sc['pct_counts_excluded']}% of the filtered-gene counts)")
         for k, v in sc.get("genes_by_family", {}).items():
             print(f"    {k}: {v:,} genes")
-        print(f"  screen: {sc.get('cmscan')}; {sc.get('aragorn')}")
+        print(f"  screen: {sc.get('cmscan')}; {sc.get('aragorn')}; {sc.get('sortmerna', 'SortMeRNA not recorded')}")
         for m in sc.get("models", []):
             print(f"    model file {os.path.basename(m['file'])}  MD5 {m['md5']}")
         if sc.get("families_missing"):
