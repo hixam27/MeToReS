@@ -17,7 +17,7 @@ expression filter. It changes nothing in the pipeline.
      over the draws (draws are independent).
   3. The distinct genes drawn are translated (table 11) and run through
      eggNOG-mapper and the ncRNA screen with the settings in the config
-     (eggnog_db, ncrna_screen), as in the pipeline. Protein-coding = an
+     (eggnog_db, ncrna_screen, sortmerna), as in the pipeline. Protein-coding = an
      eggNOG-mapper hit and no structural ncRNA match, as for the tested genes.
 
 Run from the MeToReS folder, metores environment (a few CPU hours):
@@ -144,6 +144,8 @@ def main():
         run([sys.executable, os.path.join(BASE, "scripts", "screen_ncrna.py"), "--genes", egg_fa,
              "--models", *models, "--families", families, "--evalue", str(sc.get("evalue", 0.001)),
              *([] if sc.get("aragorn", True) else ["--no_aragorn"]),
+             *(["--sortmerna_bin", fmt(cfg["sortmerna"]["bin"]), "--sortmerna_db", fmt(cfg["sortmerna"]["db"]),
+                "--sortmerna_idx", fmt(cfg["sortmerna"]["idx_dir"])] if sc.get("sortmerna", True) else []),
              "--threads", str(a.threads), "--out_dir", nc_dir])
         hits = pd.read_csv(os.path.join(nc_dir, "ncrna_hits.tsv"), sep="\t", dtype=str)
         ncrna = set(hits["gene"])
