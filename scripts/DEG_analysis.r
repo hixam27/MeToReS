@@ -253,7 +253,15 @@ cat("\n=== STEP 7: Shared outputs (PCA + VST) ===\n")
 # blind=TRUE: the transformation ignores the design, so the PCA here and the
 # ordinations and chemistry associations that use this matrix downstream are
 # not shaped by the grouping they are later compared with.
-vst_mat <- vst(dds, blind=TRUE)
+# vst() fits the transformation on a subset of 1,000 genes (nsub) and stops
+# when fewer genes are tested, as in small test datasets; DESeq2 then advises
+# the full transformation, used here. Runs with 1,000 or more genes are unchanged.
+if (nrow(dds) >= 1000) {
+    vst_mat <- vst(dds, blind=TRUE)
+} else {
+    cat("  Fewer than 1,000 genes: varianceStabilizingTransformation() instead of vst()\n")
+    vst_mat <- varianceStabilizingTransformation(dds, blind=TRUE)
+}
 vst_df  <- as.data.frame(assay(vst_mat)) %>% rownames_to_column("GeneID")
 write.csv(vst_df, file.path(opts$output_dir, "vst_normalised_counts.csv"), row.names=FALSE)
 cat("  Saved: vst_normalised_counts.csv\n")
