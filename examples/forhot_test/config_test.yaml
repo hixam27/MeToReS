@@ -1,0 +1,24 @@
+# MeToReS test dataset: 6 ForHot samples (site LTW, gradients 1-3, AT and ET),
+# 10 M read pairs each (make_test_subset.sh; archived at Zenodo). It checks that
+# the pipeline runs end to end; with three samples per group the results say
+# nothing biological (see examples/forhot_test/README.md).
+#
+# Only keys that differ from config/config.yaml and examples/forhot/config_forhot.yaml.
+# From the MeToReS folder:
+#   ulimit -n 65536
+#   snakemake --cores 40 --keep-going --configfile config/config.yaml \
+#     examples/forhot/config_forhot.yaml examples/forhot_test/config_test.yaml
+
+samplesheet: "{base_dir}/examples/forhot_test/samplesheet_test.csv"
+fastq_dir:   "/path/to/test/fastq"     # set this: the folder with the 12 test files
+output_dir:  "{base_dir}/results_forhot_test"
+
+constrained_ordination:
+  variables: ["group"]        # one site in the test set
+  conditioned: []
+
+bioindicators:
+  covariates: "group"         # one site in the test set
+
+maaslin2:
+  min_samples: 6              # the test set has 6 samples (default 10)

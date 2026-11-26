@@ -82,6 +82,10 @@ MeToReS/
 │   ├── test_safeguards.py        # positive and negative controls for safeguards S1–S4
 │   ├── test_gene_selection.py    # gene-set selection (deseq2.gene_set) and its reporting
 │   └── test_ncrna_screen.py      # ncRNA screen: model selection and hit parsing
+├── examples/
+│   ├── forhot/                   # the demonstration dataset of the paper (ForHot)
+│   └── forhot_test/              # six-sample test dataset (see Running)
+├── validation/                   # reproducibility and benchmark scripts of the paper
 ├── databases/                    # reference databases (see Databases below)
 ├── fastq/                        # input reads
 ├── results/                      # pipeline outputs
@@ -96,8 +100,12 @@ MeToReS/
 
 - **Linux (64-bit).** The pipeline and its conda environments are built and
   validated on Linux.
-- **Memory:** at least ~100 GB of RAM for the Kaiju step, whose proGenomes
-  index (89 GB) is loaded entirely into memory; the other steps need less.
+- **Memory:** about 110 GB of RAM for the Kaiju step, which loads the whole
+  proGenomes index (peak 104 GB). The other steps need much less: on the
+  largest ForHot sample, SortMeRNA peaked at 11 GB, eggNOG-mapper at 8 GB and
+  MEGAHIT at 7 GB. Two Kaiju jobs at the same time need twice that; on smaller
+  machines, pass `--resources mem_mb=<RAM in MB>` so that Snakemake runs them
+  one at a time (each asks for `kaiju.mem_mb`, 110,000 MB by default).
 - **Disk:** about 140 GB for the reference databases (table below), plus space
   for the results, which take several times the size of the raw reads.
 
@@ -308,7 +316,10 @@ abundant RNase P, SRP, tmRNA or rRNA genes can match unnamed orthologous
 groups, so the genes with an eggNOG-mapper hit are also searched with Infernal
 (`cmscan --rfam -g`, E ≤ 0.001) against the structural Rfam families in
 `ncrna_screen.families` and with ARAGORN for tRNA and tmRNA, and a gene with a
-hit is left out (`emapper_<group_col>/ncrna_screen/`). `PIPELINE_SUMMARY.md`
+hit is left out (`emapper_<group_col>/ncrna_screen/`). cmscan E-values scale
+with the number of models searched, so the threshold of 0.001 applies to the
+18 models of the default family list; over all 1,095 bacterial Rfam models
+the same threshold would be about 60 times stricter. `PIPELINE_SUMMARY.md`
 always reports the share of filtered genes and of their counts that have
 protein-level evidence and what the screen left out (also per sample in
 `SAFEGUARDS_SUMMARY.md`); with `gene_set: "all"` it also reports the share of
@@ -340,6 +351,13 @@ default limit of 1,024 open files per process ("Could not open output file …
 for writing"). Raise the limit in the shell that starts Snakemake, for example
 `ulimit -n 65536` (up to the value shown by `ulimit -Hn`). MeToReS prints a
 warning at start when the limit is below 4,096.
+
+### Test dataset
+
+`examples/forhot_test/` runs the whole pipeline on six ForHot samples
+subsampled to 10 million read pairs each (6.8 GB, archived at Zenodo), in
+[ ] h on 40 cores once the databases are installed. It checks the
+installation, not the biology: see `examples/forhot_test/README.md`.
 
 ### Re-running a specific rule after editing a script
 
