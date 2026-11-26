@@ -56,6 +56,9 @@ opt <- parse_args(OptionParser(option_list = list(
               help = paste0("Optional file of gene IDs passing the prevalence filter ",
                             "(safeguard S1). Applied before the top-variance selection.")),
   make_option("--method",         type = "character", default = "spearman"),
+  make_option("--min_samples",    type = "integer", default = 10,
+              help = paste0("Tests on fewer samples stay in partial_correlations_all.csv ",
+                            "but are kept out of the significant table")),
   make_option("--r_threshold",    type = "double", default = 0.6),
   make_option("--padj_threshold", type = "double", default = 0.05)
 )))
@@ -223,11 +226,23 @@ res <- res[order(res$padj, -abs(res$estimate)), ]
 write.csv(res, "partial_correlations_all.csv", row.names = FALSE)
 cat("Saved: partial_correlations_all.csv (", nrow(res), "pairs)\n")
 
+# Minimum sample count for the significant table. pcor.test takes the P-value
+# of a Spearman partial correlation from a t-distribution, which is unreliable
+# with few samples: with six samples, ranks agree perfectly by chance in about
+# 1 test in 225, and the t-approximation turns that correlation of +-1 into
+# P ~ 1e-23. Tests on fewer than --min_samples samples therefore stay in the
+# full table (and in the BH correction) but are not reported as significant.
+few <- res$n < opt$min_samples
+if (any(few))
+  cat("Note:", sum(few), "of", nrow(res), "tests have fewer than", opt$min_samples,
+      "samples (--min_samples); they are in partial_correlations_all.csv but kept out",
+      "of the significant table, because their P-values are unreliable at this n.\n")
 sig <- res[abs(res$estimate) >= opt$r_threshold &
-           res$padj < opt$padj_threshold & !is.na(res$padj), ]
+           res$padj < opt$padj_threshold & !is.na(res$padj) & !few, ]
 write.csv(sig, "partial_correlations_significant.csv", row.names = FALSE)
 cat("Saved: partial_correlations_significant.csv (", nrow(sig),
-    "pairs at |r| >=", opt$r_threshold, ", padj <", opt$padj_threshold, ")\n")
+    "pairs at |r| >=", opt$r_threshold, ", padj <", opt$padj_threshold,
+    ", n >=", opt$min_samples, ")\n")
 
 # Small summary of candidate bioindicators per element
 if (nrow(sig) > 0) {

@@ -290,6 +290,7 @@ and `chemical`.
 | `resistance.rgi_min_pident` | `0` | Extra identity floor for CARD hits on top of CARD's curated Strict/Perfect cut-offs (e.g. `80` for a stricter check) |
 | `resistance.min_pid` | `80` | Identity floor for BacMet hits (metal/biocide resistance genes) |
 | `maaslin2.min_samples` / `maaslin2.min_fraction` | `10` / `0.7` | MaAsLin2 tests an element only if it is measured in at least this many samples and this fraction of samples; skipped elements are listed in `maaslin2_elements_tested.tsv` |
+| `bioindicators.min_samples` | `10` | Partial-correlation tests on fewer samples stay in `partial_correlations_all.csv` but not in the significant table: with few samples the t-approximation of `ppcor` gives P near 0 to chance perfect rank agreements (with six samples, 1 test in 225) |
 | `safeguards.prevalence.apply_filter` | `true` | Test in MaAsLin2 and partial correlation only genes detected in ≥ 50 % of samples, or in ≥ 3 samples of one group |
 | `coselection_heatmap.element_selection` | `all` | Show all elements; `padj` or `pvalue` show only elements significant in envfit |
 | `qc_warnings` | — | Thresholds for informational `QC_WARNING` messages (duplication, rRNA, mapping rate); never change results |

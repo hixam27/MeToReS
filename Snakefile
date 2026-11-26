@@ -1868,6 +1868,7 @@ rule partial_correlation:
         method     = BIO_CONFIG.get("method", "spearman"),
         r_thr      = BIO_CONFIG.get("r_threshold", 0.6),
         padj_thr   = BIO_CONFIG.get("padj_threshold", 0.05),
+        min_n      = BIO_CONFIG.get("min_samples", 10),
         prev_arg   = lambda w, input: (f"--prevalent_genes {os.path.abspath(input.prevalent[0])}"
                                        if input.prevalent else "")
     resources:
@@ -1882,7 +1883,7 @@ rule partial_correlation:
             --covariates "{params.covariates}" --transform {params.transform} \
             --top_var_genes {params.top_genes} --method {params.method} \
             --r_threshold {params.r_thr} --padj_threshold {params.padj_thr} \
-            {params.prev_arg}
+            --min_samples {params.min_n} {params.prev_arg}
         """
 
 

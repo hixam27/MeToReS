@@ -394,6 +394,9 @@ bioindicators:
   method: "spearman"
   r_threshold: 0.6
   padj_threshold: 0.05
+  min_samples: 10              # tests on fewer samples stay in partial_correlations_all.csv but not
+                               # in the significant table: with few samples the t-approximation of
+                               # ppcor gives P near 0 to chance perfect rank agreements (as MaAsLin2)
 
 bioindicator_venn:
   enabled: false
