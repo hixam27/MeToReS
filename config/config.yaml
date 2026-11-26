@@ -292,6 +292,11 @@ multiqc:
     - "R_library"
     - "org.My.eg.db"
     - ".snakemake"
+    # Salmon index of the gene catalogue (quant/catalog_index): binary files
+    # without line breaks. Above MultiQC's file-size limit they are skipped; a
+    # small catalogue (test dataset) brings them under it, and MultiQC's text
+    # search on them then runs for hours.
+    - "catalog_index"
 
   fn_ignore_files:
     - "*.fastq.gz"
