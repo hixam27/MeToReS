@@ -106,7 +106,7 @@ MeToReS/
   MEGAHIT at 7 GB. Two Kaiju jobs at the same time need twice that; on smaller
   machines, pass `--resources mem_mb=<RAM in MB>` so that Snakemake runs them
   one at a time (each asks for `kaiju.mem_mb`, 110,000 MB by default).
-- **Disk:** about 140 GB for the reference databases (table below), plus space
+- **Disk:** about 150 GB for the reference databases (table below), plus space
   for the results, which take several times the size of the raw reads.
 
 ### 1. Conda environments
@@ -149,11 +149,13 @@ bash installation/setup_databases.sh
 
 | Database | Used for | Size on disk |
 |---|---|---|
-| Kaiju proGenomes (pre-built index) | taxonomic classification | ~89 GB |
-| eggNOG-mapper | functional annotation | ~48 GB |
-| SortMeRNA | rRNA removal | ~3 GB |
-| CARD (`card.json`) | antibiotic resistance genes (RGI) | ~52 MB |
+| Kaiju proGenomes (pre-built index) | taxonomic classification | ~95 GB |
+| eggNOG-mapper | functional annotation | ~51 GB |
+| SortMeRNA (databases and index) | rRNA removal | ~5 GB |
+| CARD (`card.json`) | antibiotic resistance genes (RGI) | ~55 MB |
 | Rfam 15 covariance models (bacterial and archaeal, from the barrnap 1.10.6 package) | ncRNA screen of the tested genes | ~110 MB |
+
+Sizes in GB = 10⁹ bytes, as measured with `du -sb` (`du -h` shows GiB, about 7 % less).
 
 CARD is downloaded as the versioned 4.0.1 archive, so every install gets the
 same database. To use another release, set `CARD_VERSION` when running the
@@ -356,7 +358,7 @@ warning at start when the limit is below 4,096.
 
 `examples/forhot_test/` runs the whole pipeline on six ForHot samples
 subsampled to 10 million read pairs each (6.8 GB, archived at Zenodo), in
-[ ] h on 40 cores once the databases are installed. It checks the
+about 3 h on 40 cores once the databases are installed. It checks the
 installation, not the biology: see `examples/forhot_test/README.md`.
 
 ### Re-running a specific rule after editing a script
