@@ -6,7 +6,9 @@ It holds six of the sixteen ForHot samples (Söllinger *et al.*, 2022,
 than 50 years (LTW), gradients 1–3, ambient (AT) and warmed (ET). Each sample
 is subsampled to 10,000,000 read pairs, 6.8 GB in all.
 
-The reads are archived at Zenodo ([DOI]) with their MD5 sums. They were made
+The reads are archived at Zenodo
+([doi:10.5281/zenodo.25082726](https://doi.org/10.5281/zenodo.25082726))
+with their MD5 sums. They were made
 from the raw ENA reads (`examples/forhot/download_forhot.sh`) with
 `make_test_subset.sh`: seqtk 1.4, seed 11, the same seed for both mates so
 the pairs stay matched, and `gzip -n`, so the files can be re-created byte

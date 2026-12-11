@@ -357,8 +357,9 @@ warning at start when the limit is below 4,096.
 ### Test dataset
 
 `examples/forhot_test/` runs the whole pipeline on six ForHot samples
-subsampled to 10 million read pairs each (6.8 GB, archived at Zenodo), in
-about 3 h on 40 cores once the databases are installed. It checks the
+subsampled to 10 million read pairs each (6.8 GB, archived at Zenodo,
+[doi:10.5281/zenodo.25082726](https://doi.org/10.5281/zenodo.25082726)),
+in about 3 h on 40 cores once the databases are installed. It checks the
 installation, not the biology: see `examples/forhot_test/README.md`.
 
 ### Re-running a specific rule after editing a script
@@ -457,8 +458,9 @@ A manuscript describing MeToReS is in preparation. Until it is published,
 please cite the software:
 
 > Klaina H, Pin L, Marzec-Grządziel A, Falcone F, Puglia GD, Astrain JJ.
-> *MeToReS: Metatranscriptomics Toward Ecosystem Responses* (version 1.2.0)
-> [Software]. https://github.com/hixam27/MeToReS
+> *MeToReS: Metatranscriptomics Toward Ecosystem Responses* (version 1.2.1)
+> [Software]. https://github.com/hixam27/MeToReS.
+> https://doi.org/10.5281/zenodo.25082726
 
 GitHub's "Cite this repository" link (in the "About" box on the right of the
 repository page) gives this citation in APA and BibTeX formats.

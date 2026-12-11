@@ -1,8 +1,9 @@
 cff-version: 1.2.0
 message: "If you use MeToReS, please cite it as below."
 title: "MeToReS: Metatranscriptomics Toward Ecosystem Responses"
-version: 1.2.0
-date-released: 2026-11-22
+version: 1.2.1
+date-released: 2026-12-11
+doi: 10.5281/zenodo.25082726
 type: software
 authors:
   - given-names: Hicham
