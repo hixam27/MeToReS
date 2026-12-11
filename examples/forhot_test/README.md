@@ -4,7 +4,7 @@ A small dataset to check that MeToReS runs end to end on your installation.
 It holds six of the sixteen ForHot samples (Söllinger *et al.*, 2022,
 *Sci Adv* 8:eabm3230; SRA BioProject PRJNA663238): the site warmed for more
 than 50 years (LTW), gradients 1–3, ambient (AT) and warmed (ET). Each sample
-is subsampled to 10,000,000 read pairs, 6.8 GB in all.
+is subsampled to 10,000,000 read pairs, 7.3 GB in all.
 
 The reads are archived at Zenodo
 ([doi:10.5281/zenodo.25082726](https://doi.org/10.5281/zenodo.25082726))

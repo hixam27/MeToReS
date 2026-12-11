@@ -357,7 +357,7 @@ warning at start when the limit is below 4,096.
 ### Test dataset
 
 `examples/forhot_test/` runs the whole pipeline on six ForHot samples
-subsampled to 10 million read pairs each (6.8 GB, archived at Zenodo,
+subsampled to 10 million read pairs each (7.3 GB, archived at Zenodo,
 [doi:10.5281/zenodo.25082726](https://doi.org/10.5281/zenodo.25082726)),
 in about 3 h on 40 cores once the databases are installed. It checks the
 installation, not the biology: see `examples/forhot_test/README.md`.
@@ -425,8 +425,8 @@ results/
 MeToReS started from metaTP (He L, Zou Q, Wang Y. *BMC Bioinformatics*
 2025;26:111; https://github.com/nanbei45/metaTP). It keeps metaTP's order of
 the first steps and several rule and script names; the code has since been
-rewritten and extended from 7 to 42 Snakemake rules and from 16 to 128
-configuration settings (metaTP's `Snakefile` and `config.yaml` as of its
+rewritten and extended from 7 to 44 Snakemake rules and from 16 to 136
+configuration settings in v1.2.1 (metaTP's `Snakefile` and `config.yaml` as of its
 commit 1ab2f9b, March 2025; both were later removed from that repository),
 with a clustered gene catalogue and its quality
 control, count-based differential expression (DESeq2), taxonomic
